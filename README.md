@@ -50,6 +50,17 @@ Use `--json` for format 1. Status returns `program`, `state` (`ok` or `attention
 
 The optional `omp/` extension calls `backup status --published --json` with a two-second limit. Set `BACKUP_STATUS_FILE` to use a different summary. Another client can run the same command at startup: show each message on exit 1, nothing on 0, and a single unavailable warning on timeout or invalid output. No client reads private state.
 
+## Recover after a failed copy
+
+A failed run can leave a staging snapshot. Do not use its ID for recovery. Use `latest` to restore the last verified copy into a new folder, then inspect it before replacing any live files. For the example above:
+
+```sh
+"$app" log --last 10 --config example-config.yml &&
+"$app" restore notes latest . recovery-check --config example-config.yml
+```
+
+If there is no good copy, `latest` fails rather than falling back to staging. Fix the reported source or repository error before starting another run. If you need a specific verified version, use the new ID in `promoted[].snapshot` from `check --json`, not the ID from `save`.
+
 ## Development
 
 Run `make test` with restic available. Bun runs the optional adapter tests. Contract fixtures live in `spec/`. `settings/` owns validation, `power/` the host, `collect/` tar and SQLite, `storage/` restic and promotion, `reports/` local messages and delivery. `backup` joins the blocks. Use `git -c core.hooksPath=.githooks push` to scan each outgoing commit for personal data.
