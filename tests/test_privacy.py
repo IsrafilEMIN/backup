@@ -6,6 +6,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCANNER = ROOT / "tools" / "privacy_scan.py"
+HOOK = ROOT / ".githooks" / "pre-push"
+ZERO_SHA256 = "0" * 64
 
 BAD_IP = ".".join(["10", "20", "30", "40"])
 BAD_IPV6 = ":".join(["fe80", "", "1"])
@@ -46,6 +48,14 @@ class PrivacyScan(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         return path
+
+    def test_pinned_action_is_not_a_login_address(self):
+        for size in (40, 64):
+            ref = "a" * size
+            path = self.write("action.yml", f"  - uses: actions/checkout@{ref}\n")
+            self.assertEqual(scan(path).returncode, 0)
+            path.write_text(f"  - uses: actions/checkout@{ref} # person@{ref}\n")
+            self.assertEqual(scan(path).returncode, 1)
 
     def test_flags_each_kind_without_printing_the_match(self):
         cases = (
@@ -156,6 +166,72 @@ class PrivacyScan(unittest.TestCase):
 
         bad_range = scan("--commits", "no-such-ref", cwd=repo)
         self.assertEqual(bad_range.returncode, 2)
+
+    def push_repo(self):
+        repo = self.dir / "repo"
+        repo.mkdir()
+        scanner = repo / "tools" / "privacy_scan.py"
+        scanner.parent.mkdir(parents=True)
+        scanner.write_text(SCANNER.read_text(encoding="utf-8"), encoding="utf-8")
+
+        def git(*args):
+            return subprocess.run(
+                ["git", *args],
+                cwd=repo,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+
+        git("init", "-q", "--object-format=sha256")
+        git("config", "user.name", "tester")
+        git("config", "user.email", "tester@example.invalid")
+        return repo, git
+
+    def run_hook(self, repo, stdin):
+        return subprocess.run(
+            [str(HOOK)],
+            cwd=repo,
+            input=stdin + "\n",
+            capture_output=True,
+            text=True,
+        )
+
+    def test_pre_push_scans_new_sha256_branch_history(self):
+        repo, git = self.push_repo()
+        leak = repo / "leak.txt"
+        leak.write_text("safe\n", encoding="utf-8")
+        git("add", "leak.txt")
+        git("commit", "-q", "-m", "add clean file")
+        leak.write_text("safe\n" + BAD_IP + "\n", encoding="utf-8")
+        git("add", "leak.txt")
+        git("commit", "-q", "-m", "add leak")
+        leak.write_text("safe\n", encoding="utf-8")
+        git("add", "leak.txt")
+        git("commit", "-q", "-m", "remove leak")
+        tip = git("rev-parse", "HEAD")
+        self.assertEqual(len(tip), 64)
+
+        result = self.run_hook(
+            repo, f"refs/heads/topic {tip} refs/heads/topic {ZERO_SHA256}"
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "leak.txt:2\n")
+        self.assertNotIn(BAD_IP, result.stdout + result.stderr)
+
+    def test_pre_push_skips_sha256_zero_deleted_ref(self):
+        repo, git = self.push_repo()
+        (repo / "clean.txt").write_text("safe\n", encoding="utf-8")
+        git("add", "clean.txt")
+        git("commit", "-q", "-m", "add clean file")
+        remote = git("rev-parse", "HEAD")
+        self.assertEqual(len(remote), 64)
+
+        result = self.run_hook(
+            repo, f"(delete) {ZERO_SHA256} refs/heads/gone {remote}"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout + result.stderr, "")
 
 
 if __name__ == "__main__":

@@ -109,11 +109,15 @@ def _allowed_host(host):
 
 
 _VERSION_TAG = re.compile(r"(?i)^v\d+(?:\.\d+)*$")
+_ACTION_PREFIX = re.compile(r"^\s*(?:-\s*)?uses:\s+[\w.-]+/(?:[\w.-]+/)*$")
+_COMMIT_ID = re.compile(r"[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?")
 
 
 def _allowed_at(match):
     host = match.group(2)
     if _VERSION_TAG.fullmatch(host):
+        return True
+    if _COMMIT_ID.fullmatch(host) and _ACTION_PREFIX.fullmatch(match.string[:match.start()]):
         return True
     return _allowed_host(host)
 
