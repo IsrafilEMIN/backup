@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
@@ -30,7 +30,6 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             python3 tools/privacy_scan.py --commits "$BASE..$HEAD_SHA"
           elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] &&
-               [ "$BEFORE" != "0000000000000000000000000000000000000000" ] &&
                git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             python3 tools/privacy_scan.py --commits "$BEFORE..$HEAD_SHA"
           else
@@ -40,7 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -67,7 +66,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
