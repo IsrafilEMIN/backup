@@ -1,0 +1,100 @@
+name: ci
+on:
+  pull_request:
+  push:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Scan every commit for private data
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -eu
+          if [ "$EVENT" = "pull_request" ]; then
+            python3 tools/privacy_scan.py --commits "$BASE..$HEAD_SHA"
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] &&
+               [ "$BEFORE" != "0000000000000000000000000000000000000000" ] &&
+               git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            python3 tools/privacy_scan.py --commits "$BEFORE..$HEAD_SHA"
+          else
+            python3 tools/privacy_scan.py --all
+          fi
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned restic
+        env:
+          RESTIC_VERSION: '0.19.1'
+          RESTIC_SHA256: f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c
+        run: |
+          set -eu
+          url="https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_amd64.bz2"
+          curl -fsSL --retry 3 --retry-delay 2 -o "$RUNNER_TEMP/restic.bz2" "$url"
+          printf '%s  %s\n' "$RESTIC_SHA256" "$RUNNER_TEMP/restic.bz2" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          bunzip2 -c "$RUNNER_TEMP/restic.bz2" > "$RUNNER_TEMP/bin/restic"
+          chmod 0755 "$RUNNER_TEMP/bin/restic"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/restic" version
+      - run: make test
+  release:
+    needs: [privacy, linux]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build release package
+        run: python3 tools/release.py --output dist/backup.tar.gz
+      - name: Record checksum
+        run: |
+          set -eu
+          sha=$(cut -d' ' -f1 dist/backup.tar.gz.sha256)
+          {
+            echo '### Release package'
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- SHA-256: \`$sha\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: dist/
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          short=${GITHUB_SHA::12}
+          tag="build-$short"
+          sha=$(cut -d' ' -f1 dist/backup.tar.gz.sha256)
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/backup.tar.gz"
+          notes=$(printf 'Commit: `%s`\n\nSHA-256: `%s`\n\nURL: %s\n' "$GITHUB_SHA" "$sha" "$url")
+          gh release create "$tag" dist/backup.tar.gz dist/backup.tar.gz.sha256 --target "$GITHUB_SHA" --title "backup build $short" --notes "$notes"
