@@ -1,0 +1,234 @@
+{
+  "example": {
+    "repo": "repository",
+    "password_file": "private/password",
+    "sources": [
+      {
+        "name": "notes",
+        "path": "input"
+      }
+    ],
+    "retention": {
+      "daily": 14,
+      "weekly": 8,
+      "monthly": 12
+    },
+    "late_after": "48h",
+    "status_file": "published/backup.json",
+    "data_dir": "state",
+    "log_days": 30
+  },
+  "durations": [
+    {"field": "wake_limit", "value": 45, "seconds": 45},
+    {"field": "wake_limit", "value": "45s", "seconds": 45},
+    {"field": "wake_limit", "value": "2m", "seconds": 120},
+    {"field": "wake_limit", "value": "1h", "seconds": 3600},
+    {"field": "late_after", "value": "48h", "seconds": 172800},
+    {"field": "late_after", "value": "2d", "seconds": 172800},
+    {"field": "late_after", "value": "1w", "seconds": 604800},
+    {"field": "late_after", "value": 3600, "seconds": 3600},
+    {"field": "late_after", "value": "90s", "seconds": 90}
+  ],
+  "invalid_durations": [
+    {"field": "wake_limit", "value": "0s"},
+    {"field": "wake_limit", "value": 0},
+    {"field": "wake_limit", "value": -1},
+    {"field": "wake_limit", "value": "soon"},
+    {"field": "wake_limit", "value": true},
+    {"field": "wake_limit", "value": 1.5},
+    {"field": "wake_limit", "value": null},
+    {"field": "wake_limit", "value": "48H"},
+    {"field": "late_after", "value": "0h"},
+    {"field": "late_after", "value": "5x"},
+    {"field": "late_after", "value": false},
+    {"field": "late_after", "value": ""},
+    {"field": "late_after", "value": "1h30m"}
+  ],
+  "valid_addresses": [
+    "192.0.2.10:22",
+    "backup.example.com:22",
+    "backup-host.example:65535",
+    "backup_host.example.com:1",
+    "[2001:db8::1]:22",
+    "[2001:db8::1]:1"
+  ],
+  "invalid_addresses": [
+    "",
+    "192.0.2.10",
+    "backup.example.com",
+    ":22",
+    "backup.example.com:",
+    "backup.example.com:0",
+    "backup.example.com:65536",
+    "backup.example.com:000000",
+    "backup.example.com:abc",
+    "backup.example.com:+22",
+    "backup.example.com: 22",
+    "backup.example.com:22 ",
+    "backup example.com:22",
+    "backup.example.com:22:22",
+    "backup.example.com:22/path",
+    "2001:db8::1:22",
+    "[2001:db8::1]",
+    "[2001:db8::1]:0",
+    "[2001:db8::g]:22"
+  ],
+  "invalid_configs": [
+    {
+      "name": "invalid json",
+      "raw": "{\"password_file\": \"example-secret-not-echoed\", }",
+      "field": null,
+      "secret": "example-secret-not-echoed"
+    },
+    {
+      "name": "not an object",
+      "raw": "[1, 2]",
+      "field": null
+    },
+    {
+      "name": "non standard number",
+      "raw": "{\"repo\": \"repository\", \"password_file\": \"private/password\", \"sources\": [{\"name\": \"notes\", \"path\": \"input\"}], \"wake_limit\": NaN}",
+      "field": null
+    },
+    {
+      "name": "duplicate key",
+      "raw": "{\"repo\": \"repository\", \"repo\": \"other\", \"password_file\": \"private/password\", \"sources\": [{\"name\": \"notes\", \"path\": \"input\"}]}",
+      "field": "repo"
+    },
+    {"name": "unknown top level field", "set": {"mystery": 1}, "field": "mystery"},
+    {"name": "missing repo", "remove": ["repo"], "field": "repo"},
+    {"name": "missing password_file", "remove": ["password_file"], "field": "password_file"},
+    {"name": "missing sources", "remove": ["sources"], "field": "sources"},
+    {"name": "repo empty", "set": {"repo": ""}, "field": "repo"},
+    {"name": "repo null", "set": {"repo": null}, "field": "repo"},
+    {"name": "repo wrong type", "set": {"repo": 7}, "field": "repo"},
+    {"name": "repo newline", "set": {"repo": "repository\nother"}, "field": "repo"},
+    {"name": "password_file empty", "set": {"password_file": ""}, "field": "password_file"},
+    {"name": "password_file wrong type", "set": {"password_file": 5}, "field": "password_file"},
+    {"name": "password_file null", "set": {"password_file": null}, "field": "password_file"},
+    {"name": "repo_env wrong type", "set": {"repo_env": 5}, "field": "repo_env"},
+    {"name": "repo_env empty", "set": {"repo_env": ""}, "field": "repo_env"},
+    {"name": "sources empty", "set": {"sources": []}, "field": "sources"},
+    {"name": "sources wrong type", "set": {"sources": {"notes": "input"}}, "field": "sources"},
+    {"name": "source entry wrong type", "set": {"sources": ["notes"]}, "field": "sources[0]"},
+    {"name": "source unknown field", "set": {"sources": [{"name": "notes", "path": "input", "extra": 1}]}, "field": "extra"},
+    {"name": "source without input", "set": {"sources": [{"name": "notes"}]}, "field": "notes"},
+    {"name": "source with both inputs", "set": {"sources": [{"name": "notes", "path": "input", "source_cmd": ["cat"]}]}, "field": "notes"},
+    {"name": "source duplicate name", "set": {"sources": [{"name": "notes", "path": "input"}, {"name": "notes", "path": "other"}]}, "field": "notes"},
+    {"name": "source bad name", "set": {"sources": [{"name": "bad name", "path": "input"}]}, "field": "sources[0].name"},
+    {"name": "source name missing", "set": {"sources": [{"path": "input"}]}, "field": "sources[0].name"},
+    {"name": "source path wrong type", "set": {"sources": [{"name": "notes", "path": 5}]}, "field": "path"},
+    {"name": "source_cmd string", "set": {"sources": [{"name": "notes", "source_cmd": "tar -cf - input"}]}, "field": "source_cmd"},
+    {"name": "source_cmd empty", "set": {"sources": [{"name": "notes", "source_cmd": []}]}, "field": "source_cmd"},
+    {"name": "source_cmd wrong arg type", "set": {"sources": [{"name": "notes", "source_cmd": ["tar", 5]}]}, "field": "source_cmd"},
+    {"name": "source_cmd empty program", "set": {"sources": [{"name": "notes", "source_cmd": ["", "arg"]}]}, "field": "source_cmd"},
+    {"name": "source_cmd cannot use sqlite", "set": {"sources": [{"name": "notes", "source_cmd": ["collect", "--role", "agent"], "sqlite": ["state/app.db"]}]}, "field": "sqlite"},
+    {"name": "source sqlite wrong type", "set": {"sources": [{"name": "notes", "path": "input", "sqlite": "app.db"}]}, "field": "sqlite"},
+    {"name": "source sqlite empty item", "set": {"sources": [{"name": "notes", "path": "input", "sqlite": [""]}]}, "field": "sqlite"},
+    {"name": "source exclude wrong type", "set": {"sources": [{"name": "notes", "path": "input", "exclude": "*.tmp"}]}, "field": "exclude"},
+    {"name": "source exclude wrong item", "set": {"sources": [{"name": "notes", "path": "input", "exclude": [1]}]}, "field": "exclude"},
+    {"name": "wake_cmd string", "set": {"wake_cmd": "echo wake"}, "field": "wake_cmd"},
+    {"name": "wake_cmd empty", "set": {"wake_cmd": []}, "field": "wake_cmd"},
+    {"name": "wake_cmd empty program", "set": {"wake_cmd": ["", "arg"]}, "field": "wake_cmd"},
+    {"name": "wake_cmd nested list", "set": {"wake_cmd": ["ok", ["nested"]]}, "field": "wake_cmd"},
+    {"name": "sleep_cmd string", "set": {"sleep_cmd": "sleep"}, "field": "sleep_cmd"},
+    {"name": "alert string", "set": {"alert": "notify"}, "field": "alert"},
+    {"name": "alert wrong type", "set": {"alert": {"cmd": "notify"}}, "field": "alert"},
+    {"name": "retention unknown field", "set": {"retention": {"hourly": 1}}, "field": "hourly"},
+    {"name": "retention negative", "set": {"retention": {"daily": -1}}, "field": "daily"},
+    {"name": "retention bool", "set": {"retention": {"weekly": true}}, "field": "weekly"},
+    {"name": "retention string", "set": {"retention": {"monthly": "12"}}, "field": "monthly"},
+    {"name": "retention all zero", "set": {"retention": {"daily": 0, "weekly": 0, "monthly": 0}}, "field": "retention"},
+    {"name": "retention wrong type", "set": {"retention": [14]}, "field": "retention"},
+    {"name": "retention null", "set": {"retention": null}, "field": "retention"},
+    {"name": "log_days negative", "set": {"log_days": -1}, "field": "log_days"},
+    {"name": "log_days string", "set": {"log_days": "30"}, "field": "log_days"},
+    {"name": "log_days bool", "set": {"log_days": true}, "field": "log_days"},
+    {"name": "log_days null", "set": {"log_days": null}, "field": "log_days"},
+    {"name": "status_file empty", "set": {"status_file": ""}, "field": "status_file"},
+    {"name": "status_file wrong type", "set": {"status_file": 5}, "field": "status_file"},
+    {"name": "data_dir empty", "set": {"data_dir": ""}, "field": "data_dir"},
+    {"name": "data_dir wrong type", "set": {"data_dir": 5}, "field": "data_dir"},
+    {"name": "wake_address missing port", "set": {"wake_address": "192.0.2.10"}, "field": "wake_address"},
+    {"name": "wake_address wrong type", "set": {"wake_address": 22}, "field": "wake_address"}
+  ],
+  "dangerous_repo_env": [
+    "PATH",
+    "HOME",
+    "TMPDIR",
+    "LD_PRELOAD",
+    "LD_LIBRARY_PATH",
+    "DYLD_INSERT_LIBRARIES",
+    "DYLD_LIBRARY_PATH",
+    "PYTHONPATH",
+    "PYTHONSTARTUP",
+    "BASH_ENV",
+    "ENV",
+    "IFS",
+    "SSH_ASKPASS",
+    "GIT_SSH_COMMAND",
+    "RESTIC_REPOSITORY",
+    "RESTIC_REPOSITORY_FILE",
+    "RESTIC_PASSWORD",
+    "RESTIC_PASSWORD_FILE",
+    "RESTIC_PASSWORD_COMMAND",
+    "RESTIC_CACHE_DIR"
+  ],
+  "repo_env_ok": {
+    "EXAMPLE_ACCESS_KEY": "example-access-value",
+    "EXAMPLE_ACCOUNT_ID": "example-account-value",
+    "EXAMPLE_TOKEN": "\"literal $(not-run) value\"",
+    "EXAMPLE_QUOTED": "'single quoted example'",
+    "EXAMPLE_EQUALS": "value=with=equals"
+  },
+  "repo_env_bad_lines": [
+    {
+      "name": "missing equals",
+      "text": "example-secret-without-equals\n",
+      "mentions": null,
+      "secret": "example-secret-without-equals"
+    },
+    {
+      "name": "invalid key with space",
+      "text": "EXAMPLE KEY=example-secret-value\n",
+      "mentions": null,
+      "secret": "example-secret-value"
+    },
+    {
+      "name": "invalid key with hyphen",
+      "text": "EXAMPLE-KEY=example-secret-value\n",
+      "mentions": null,
+      "secret": "example-secret-value"
+    },
+    {
+      "name": "empty key",
+      "text": "=example-secret-value\n",
+      "mentions": null,
+      "secret": "example-secret-value"
+    },
+    {
+      "name": "export prefix",
+      "text": "export EXAMPLE_KEY=example-secret-value\n",
+      "mentions": null,
+      "secret": "example-secret-value"
+    },
+    {
+      "name": "empty value",
+      "text": "EXAMPLE_KEY=\n",
+      "mentions": "EXAMPLE_KEY",
+      "secret": null
+    },
+    {
+      "name": "duplicate key",
+      "text": "EXAMPLE_KEY=first-example-value\nEXAMPLE_KEY=second-example-value\n",
+      "mentions": "EXAMPLE_KEY",
+      "secret": "second-example-value"
+    },
+    {
+      "name": "nul in value",
+      "text": "EXAMPLE_KEY=example\u0000value\n",
+      "mentions": "EXAMPLE_KEY",
+      "secret": "example\u0000value"
+    }
+  ]
+}

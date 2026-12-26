@@ -1,0 +1,133 @@
+{
+  "format": 1,
+  "now": "2027-01-04T20:00:00Z",
+  "status": [
+    {
+      "name": "recent copy is ok",
+      "cfg": {"sources": {"home": {}}, "late_after": 172800},
+      "state": {
+        "started_at": "2027-01-01T00:00:00Z",
+        "sources": {"home": {"good_at": "2027-01-04T10:00:00Z", "restore_at": "2026-12-30T10:00:00Z"}, "removed": {}},
+        "failures": {}
+      },
+      "expect": {
+        "state": "ok",
+        "message_ids": [],
+        "facts": [
+          {"name": "home last good copy", "text": "10 hours ago"},
+          {"name": "home last restore test", "text": "5 days ago"},
+          {"name": "home last failure", "text": "none"}
+        ]
+      }
+    },
+    {
+      "name": "late copy",
+      "cfg": {"sources": {"home": {}}, "late_after": 172800},
+      "state": {
+        "started_at": "2027-01-01T00:00:00Z",
+        "sources": {"home": {"good_at": "2027-01-01T20:00:00Z", "restore_at": null}},
+        "failures": {}
+      },
+      "expect": {
+        "state": "attention",
+        "message_ids": ["late:home"],
+        "message": {
+          "id": "late:home",
+          "text": "the last good copy of home is 3 days old",
+          "do": "run: backup run",
+          "since": "2027-01-03T20:00:00Z"
+        }
+      }
+    },
+    {
+      "name": "missing copy",
+      "cfg": {"sources": {"home": {}}, "late_after": 172800},
+      "state": {
+        "started_at": "2027-01-01T00:00:00Z",
+        "sources": {"home": {}},
+        "failures": {}
+      },
+      "expect": {
+        "state": "attention",
+        "message_ids": ["missing:home"],
+        "message": {
+          "id": "missing:home",
+          "text": "no good copy of home exists",
+          "do": "run: backup run",
+          "since": "2027-01-01T00:00:00Z"
+        }
+      }
+    },
+    {
+      "name": "wake failure hides missing copies",
+      "cfg": {"sources": {"home": {}, "work": {}}, "late_after": 172800},
+      "state": {
+        "started_at": "2027-01-01T00:00:00Z",
+        "sources": {"home": {}, "work": {}},
+        "failures": {
+          "wake": {
+            "id": "wake",
+            "text": "the server did not wake",
+            "do": "run: backup run",
+            "since": "2027-01-04T19:00:00Z"
+          }
+        }
+      },
+      "expect": {
+        "state": "attention",
+        "message_ids": ["wake"],
+        "facts": [
+          {"name": "home last good copy", "text": "never"},
+          {"name": "home last restore test", "text": "never"},
+          {"name": "home last failure", "text": "the server did not wake"},
+          {"name": "work last good copy", "text": "never"},
+          {"name": "work last restore test", "text": "never"},
+          {"name": "work last failure", "text": "the server did not wake"}
+        ]
+      }
+    },
+    {
+      "name": "source failure hides only that source",
+      "cfg": {"sources": {"home": {}, "work": {}}, "late_after": 172800},
+      "state": {
+        "started_at": "2027-01-01T00:00:00Z",
+        "sources": {"home": {}, "work": {"good_at": "2027-01-01T00:00:00Z"}},
+        "failures": {
+          "save:home": {
+            "id": "save:home",
+            "text": "saving home failed",
+            "do": "read: backup log --run 118",
+            "since": "2027-01-04T19:00:00Z"
+          }
+        }
+      },
+      "expect": {
+        "state": "attention",
+        "message_ids": ["save:home", "late:work"]
+      }
+    }
+  ],
+  "published": [
+    {
+      "name": "fresh",
+      "generated_at": "2027-01-04T19:00:00Z",
+      "late_after": 7200,
+      "expect_state": "ok",
+      "expect_ids": []
+    },
+    {
+      "name": "stale",
+      "generated_at": "2027-01-04T10:00:00Z",
+      "late_after": 7200,
+      "expect_state": "attention",
+      "expect_ids": ["published:late"],
+      "expect_since": "2027-01-04T12:00:00Z"
+    }
+  ],
+  "log": {
+    "now": "2027-01-04T20:00:00Z",
+    "old_time": "2026-12-01T00:00:00Z",
+    "keep_time": "2027-01-04T19:00:00Z",
+    "log_days": 30
+  }
+}

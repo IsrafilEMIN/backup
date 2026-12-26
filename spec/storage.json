@@ -1,0 +1,167 @@
+{
+  "archive": {
+    "stdin_filename": "{name}.tar",
+    "dump_path": "/{name}.tar"
+  },
+  "retention_default": {
+    "daily": 14,
+    "weekly": 8,
+    "monthly": 12
+  },
+  "snapshots": {
+    "first": "1111111111111111111111111111111111111111111111111111111111111111",
+    "second": "2222222222222222222222222222222222222222222222222222222222222222",
+    "third": "3333333333333333333333333333333333333333333333333333333333333333",
+    "fourth": "4444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "restic_errors": [
+    {
+      "name": "wrong password",
+      "code": 12,
+      "stderr": "Fatal: wrong password or no key found",
+      "exit": 78
+    },
+    {
+      "name": "locked repository",
+      "code": 11,
+      "stderr": "Fatal: unable to create lock in backend: repository is already locked",
+      "exit": 75
+    },
+    {
+      "name": "missing repository",
+      "code": 10,
+      "stderr": "Fatal: repository does not exist",
+      "exit": 1
+    },
+    {
+      "name": "unreachable target",
+      "code": 1,
+      "stderr": "ssh: connect to host backup.example.com port 22: Connection refused",
+      "exit": 69
+    },
+    {
+      "name": "dns failure",
+      "code": 1,
+      "stderr": "dial tcp: lookup backup.example.com: no such host",
+      "exit": 69
+    },
+    {
+      "name": "generic failure",
+      "code": 1,
+      "stderr": "Fatal: pack file is damaged",
+      "exit": 1
+    }
+  ],
+  "forget_refusals": [
+    {
+      "name": "never saved",
+      "entry": {}
+    },
+    {
+      "name": "failed save",
+      "entry": {
+        "save_at": "2026-12-01T20:00:00Z",
+        "save_ok": false,
+        "read_ok": false,
+        "snapshot": null,
+        "staged_snapshot": null,
+        "check_ok": false,
+        "good_at": "2026-12-01T19:00:00Z",
+        "good_snapshot": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "name": "failed read left a snapshot",
+      "entry": {
+        "save_at": "2026-12-01T20:00:00Z",
+        "save_ok": false,
+        "read_ok": false,
+        "snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "staged_snapshot": null,
+        "check_ok": false
+      }
+    },
+    {
+      "name": "saved but not checked",
+      "entry": {
+        "save_at": "2026-12-01T20:00:00Z",
+        "save_ok": true,
+        "read_ok": true,
+        "snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "staged_snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "check_ok": false,
+        "good_at": "2026-12-01T19:00:00Z",
+        "good_snapshot": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "name": "failed check",
+      "entry": {
+        "save_at": "2026-12-01T20:00:00Z",
+        "save_ok": true,
+        "read_ok": true,
+        "snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "staged_snapshot": null,
+        "check_ok": false,
+        "good_at": "2026-12-01T19:00:00Z",
+        "good_snapshot": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    },
+    {
+      "name": "stale staged proof",
+      "entry": {
+        "save_at": "2026-12-01T20:00:00Z",
+        "save_ok": true,
+        "read_ok": true,
+        "snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "staged_snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "check_ok": true,
+        "good_at": "2026-12-01T19:00:00Z",
+        "good_snapshot": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    },
+    {
+      "name": "snapshot is not the good copy",
+      "entry": {
+        "save_at": "2026-12-01T20:00:00Z",
+        "save_ok": true,
+        "read_ok": true,
+        "snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "staged_snapshot": null,
+        "check_ok": true,
+        "good_at": "2026-12-01T19:00:00Z",
+        "good_snapshot": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "name": "good timestamp missing",
+      "entry": {
+        "save_at": "2026-12-01T20:00:00Z",
+        "save_ok": true,
+        "read_ok": true,
+        "snapshot": "2222222222222222222222222222222222222222222222222222222222222222",
+        "staged_snapshot": null,
+        "check_ok": true,
+        "good_snapshot": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    }
+  ],
+  "latest_snapshots": [
+    {
+      "id": "3333333333333333333333333333333333333333333333333333333333333333",
+      "time": "2026-12-24T10:00:00Z",
+      "tags": ["good:notes"]
+    },
+    {
+      "id": "4444444444444444444444444444444444444444444444444444444444444444",
+      "time": "2026-12-25T00:30:00+02:00",
+      "tags": ["good:notes"]
+    },
+    {
+      "id": "2222222222222222222222222222222222222222222222222222222222222222",
+      "time": "2026-12-23T23:00:00Z",
+      "tags": ["good:notes"]
+    }
+  ],
+  "latest_expected": "4444444444444444444444444444444444444444444444444444444444444444"
+}

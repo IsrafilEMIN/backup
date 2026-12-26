@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import secrets
+import signal
+import sys
+from pathlib import Path
+
+import collect
+import power
+import reports
+import settings
+import storage
+from core import Error, atomic, stamp
+
+ROOT = Path(__file__).resolve().parent
+SPEC = json.loads((ROOT / 'spec/commands.json').read_text())
+EXITS = json.loads((ROOT / 'exit-codes').read_text())
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Error(64, 'usage: invalid arguments', 'see backup --help')
+
+
+def parse():
+    syntax = '\n'.join('  ' + ' '.join([name, *args]) for name, args in SPEC['commands'].items())
+    parser = Parser(prog='backup', epilog=syntax, allow_abbrev=False,
+                    formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--config', metavar='FILE')
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--output', help='read: write tar to a new file')
+    parser.add_argument('--published', nargs='?', const=reports.DEFAULT_STATUS, help='status: read shared summary')
+    parser.add_argument('--last', type=int)
+    parser.add_argument('--run', metavar='ID')
+    parser.add_argument('--follow', action='store_true')
+    parser.add_argument('--trial', action='store_true', help='run: require trial- names, skip retention, alerts and publication')
+    parser.add_argument('command', choices=SPEC['commands'])
+    parser.add_argument('args', nargs='*')
+    opts = parser.parse_intermixed_args()
+    command = opts.command
+    if (len(opts.args) != len(SPEC['commands'][command])
+            or (command == 'help' and opts.args != ['exits'])
+            or (opts.output is not None and command != 'read')
+            or (command == 'read' and opts.json and not opts.output)
+            or (opts.published is not None and command != 'status')
+            or (opts.trial and command != 'run')
+            or (opts.last is not None and opts.last < 1)
+            or (command != 'log' and (opts.run is not None or opts.last or opts.follow))):
+        parser.error('arguments')
+    return opts
+
+
+def output(data, as_json):
+    if as_json:
+        print(json.dumps(data))
+    elif 'facts' in data:
+        for fact in data['facts']:
+            print(f"{fact['name']}: {fact['text']}")
+        for msg in data['messages']:
+            print(f"backup: attention: {msg['text']}; {msg['do']}")
+    else:
+        print('\n'.join(f'{k}: {v}' for k, v in data.items() if k not in ('format', 'program')))
+
+
+def failure(exc):
+    if isinstance(exc, Error):
+        return exc
+    if isinstance(exc, KeyboardInterrupt):
+        return Error(130, *EXITS['130'][1:])
+    if isinstance(exc, OSError):
+        return Error(1, f'file operation failed: {exc.strerror}', 'check permissions and free space')
+    return Error(70, f'internal error: {type(exc).__name__}', EXITS['70'][2])
+
+
+class Session:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.run = secrets.token_hex(8)
+        key = hashlib.sha256(cfg['repo'].encode()).hexdigest()
+        self.path = Path(cfg['data_dir']) / (key + '.json')
+        try:
+            self.state = json.loads(self.path.read_bytes())
+        except FileNotFoundError:
+            self.state = {'started_at': stamp(), 'sources': {}, 'failures': {}}
+        except ValueError:
+            raise Error(78, 'settings: damaged local records', 'recover data_dir from a backup')
+        for name in cfg['sources']:
+            self.state['sources'].setdefault(name, {})
+        self.failures = self.state['failures']
+        for key in list(self.failures):
+            if ':' in key and key.split(':', 1)[1] not in cfg['sources']:
+                del self.failures[key]
+        self.errors = []
+
+    def commit(self):
+        atomic(self.path, json.dumps(self.state).encode())
+
+    def step(self, block, fn, *args, source=None):
+        key = block if source is None else f'{block}:{source}'
+        try:
+            result = fn(*args)
+        except (Exception, KeyboardInterrupt) as exc:
+            err = failure(exc)
+            first = self.failures.get(key, {}).get('since', stamp())
+            self.failures[key] = dict(id=key, text=f'{key}: {err.detail}', do=err.action, since=first)
+            if source:
+                self.state['sources'][source]['last_failure'] = self.failures[key]
+            if err.code in (2, 64):
+                self.failures.pop(key)
+            self.errors.append(err)
+            self.commit()
+            reports.log(self.cfg, self.run, block, 'error', f'{key}: {err.detail}')
+            if err.code in (130, 143):
+                raise err
+            return None
+        self.failures.pop(key, None)
+        self.commit()
+        reports.log(self.cfg, self.run, block, 'info', f'{key}: finished')
+        return result
+
+    def store(self, block, args, source=None):
+        return self.step(block, storage.execute, self.cfg, block, args, self.state, self.commit, source=source)
+
+    def nightly(self, trial):
+        woke = False
+
+        def mark_awake():
+            nonlocal woke
+            woke = True
+
+        try:
+            if self.step('credentials', settings.credentials, self.cfg) is None:
+                return
+            if self.step('wake', power.wake, self.cfg, mark_awake) is None:
+                return
+            if self.store('unlock', []) is None:
+                return
+            for name in self.cfg['sources']:
+                saved = self.store('save', [name], name)
+                if saved is None:
+                    continue
+                if self.store('check', [saved['snapshot']], name) is not None and not trial:
+                    self.store('forget', [name], name)
+        finally:
+            try:
+                if woke:
+                    self.step('sleep', power.sleep, self.cfg)
+            finally:
+                if not trial:
+                    self.failures.pop('publish', None)
+                    self.step('publish', reports.publish, self.cfg, self.state)
+
+    def execute(self, command, args, trial):
+        if command == 'run':
+            if trial and not all(name.startswith('trial-') for name in self.cfg['sources']):
+                raise Error(2, 'trial: normal source names are not allowed', 'prefix every trial name with trial-')
+            self.nightly(trial)
+            result = {'run': self.run}
+        elif command in ('wake', 'sleep'):
+            result = self.step(command, getattr(power, command), self.cfg)
+        else:
+            source = args[0] if command in ('save', 'restore', 'forget') else None
+            result = self.store(command, args, source)
+        if self.errors:
+            raise self.errors[0]
+        return result
+
+
+def main():
+    opts = parse()
+    cmd, args = opts.command, opts.args
+    if cmd == 'help':
+        if opts.json:
+            output({'format': 1, 'exits': EXITS}, True)
+        else:
+            for code, fields in EXITS.items():
+                print(code, ': '.join(fields))
+        return 0
+    if opts.published is not None:
+        result = reports.published(opts.published)
+    else:
+        if not opts.config:
+            raise Error(78, 'settings: missing --config', 'pass --config FILE')
+        cfg = settings.load(opts.config)
+        if cmd in ('save', 'restore', 'read', 'forget') and args[0] not in cfg['sources']:
+            raise Error(78, 'settings: unknown source', 'use a configured source name')
+        if cmd == 'log':
+            reports.logs(cfg, opts.last, opts.run, opts.follow, opts.json)
+            return 0
+        if cmd == 'status':
+            session = Session(cfg)
+            result = reports.status(cfg, session.state)
+        elif cmd == 'read':
+            if not opts.output:
+                collect.read_source(cfg, args[0], sys.stdout.buffer)
+                return 0
+            with open(opts.output, 'xb') as stream:
+                try:
+                    collect.read_source(cfg, args[0], stream)
+                except BaseException:
+                    os.unlink(opts.output)
+                    raise
+            result = {'source': args[0], 'bytes': os.stat(opts.output).st_size}
+        elif cmd == 'setup':
+            result = settings.setup(cfg)
+        else:
+            folder = Path(cfg['data_dir'])
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if folder.is_symlink() or folder.stat().st_uid != os.getuid() or folder.stat().st_mode & 0o077:
+                raise Error(77, 'unsafe data_dir: not private', 'use an owner-only directory')
+            with os.fdopen(os.open(folder / 'lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+') as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    raise Error(75, 'busy: another backup is running', 'try again later')
+                session = Session(cfg)
+                try:
+                    result = session.execute(cmd, args, opts.trial)
+                finally:
+                    if not opts.trial:
+                        reports.notify(cfg, session.state, session.commit)
+    output({'format': 1, 'program': 'backup', 'command': cmd, **result}, opts.json)
+    return int(result.get('state') == 'attention')
+
+
+def stopped(signum, frame):
+    raise Error(143, *EXITS['143'][1:])
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    signal.signal(signal.SIGTERM, stopped)
+    try:
+        sys.exit(main())
+    except (Exception, KeyboardInterrupt) as exc:
+        error = failure(exc)
+        message = f'backup: {EXITS[str(error.code)][0]}: {error.detail}; {error.action}'
+        if '--json' in sys.argv:
+            print(json.dumps(dict(format=1, program='backup', code=error.code, error=message)))
+        else:
+            print(message, file=sys.stderr)
+        sys.exit(error.code)

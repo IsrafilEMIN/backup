@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "block": "collect",
+  "read": {
+    "exclude": ["cache", "logs/*.tmp"],
+    "kept_files": [
+      "notes.txt",
+      "notes.txt-wal",
+      "sub/data.json",
+      "logs/keep.log",
+      "travel-journal",
+      "orphan.db-journal",
+      "plain.db",
+      "plain.db-wal"
+    ],
+    "excluded_files": ["cache/secret.bin", "logs/keep.log.tmp"],
+    "safe_link": {"name": "latest", "target": "sub/data.json"},
+    "unsafe_links": [
+      {"name": "outside", "target": "/etc/hosts"},
+      {"name": "escape", "target": "../../outside"}
+    ],
+    "sqlite_db": {"path": "state/agent.sqlite3", "rows": ["alpha", "beta"]},
+    "explicit_sqlite": ["state/agent.sqlite3"],
+    "auto_sqlite": {"path": "auto.db", "rows": ["one", "two"]},
+    "sidecars": [
+      "state/agent.sqlite3-wal",
+      "state/agent.sqlite3-shm",
+      "auto.db-wal",
+      "auto.db-shm",
+      "auto.db-journal"
+    ],
+    "source_cmd": {
+      "files": {
+        "docs/readme.txt": "readme-body",
+        "docs/readme.txt-wal": "wal-body",
+        "docs/travel-journal": "journal-body",
+        "docs/skip.tmp": "skip-body",
+        "docs/other.txt": "other-body",
+        "docs/orphan.db-journal": "orphan-body"
+      },
+      "sqlite": {
+        "name": "state/agent.sqlite3",
+        "rows": ["alpha", "beta"],
+        "sidecar": "state/agent.sqlite3-wal"
+      },
+      "link": {"name": "docs/link.txt", "target": "readme.txt"},
+      "exclude": ["*.tmp"],
+      "present": [
+        "docs/readme.txt",
+        "docs/readme.txt-wal",
+        "docs/travel-journal",
+        "docs/orphan.db-journal",
+        "docs/other.txt",
+        "docs/link.txt",
+        "state/agent.sqlite3"
+      ],
+      "absent": ["docs/skip.tmp", "state/agent.sqlite3-wal"]
+    }
+  },
+  "extract": {
+    "safe_files": ["top.txt", "dir/inner.txt", "dir/deep/note.txt"],
+    "safe_link": {"name": "dir/link.txt", "target": "inner.txt"},
+    "sqlite_db": {"name": "state.db", "rows": ["one", "two"]},
+    "sidecars": ["state.db-wal", "state.db-shm", "state.db-journal"],
+    "ordinary_suffix_files": [
+      "travel-journal",
+      "notes.txt",
+      "notes.txt-wal",
+      "orphan.db-journal",
+      "logs/x-wal"
+    ],
+    "unsafe_names": [
+      "../escape.txt",
+      "dir/../../escape.txt",
+      "./../up.txt",
+      "/abs.txt",
+      "a/./b.txt",
+      "a//b.txt"
+    ],
+    "unsafe_links": [
+      {"name": "abs", "target": "/etc/passwd"},
+      {"name": "escape", "target": "../outside"},
+      {"name": "deep/escape", "target": "../../outside"}
+    ]
+  }
+}

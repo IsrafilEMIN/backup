@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "commands": {
+    "setup": [], "init": [], "wake": [], "sleep": [],
+    "read": ["NAME"], "save": ["NAME"], "check": ["ID|all"],
+    "forget": ["NAME"], "restore": ["NAME", "ID|latest", "PATH", "TARGET"],
+    "unlock": [], "run": [], "status": [], "log": [], "help": ["exits"]
+  },
+  "status": ["format", "program", "state", "facts", "messages"],
+  "message": ["id", "text", "do", "since"],
+  "log": ["format", "time", "level", "run", "block", "text"],
+  "error": ["format", "program", "code", "error"]
+}

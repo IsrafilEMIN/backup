@@ -1,0 +1,18 @@
+{
+  "missing config": "settings",
+  "wrong command": "usage",
+  "no copy": "failed",
+  "missing secret": "settings",
+  "published failure": "failed",
+  "failed reader": "failed",
+  "blocked retention": "refused",
+  "normal trial name": "refused",
+  "trial run": ["credentials", "wake", "unlock", "save", "check", "sleep"],
+  "nonempty target": "refused",
+  "busy lock": "busy",
+  "wake failed": "unreachable",
+  "wake deadline": "timeout",
+  "stale publication": "failed",
+  "successful run": ["credentials", "wake", "unlock", "save", "check", "forget", "publish"],
+  "wake alerts": ["begin", "end"]
+}

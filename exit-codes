@@ -1,0 +1,14 @@
+{
+  "0": ["done", "finished", "nothing to do"],
+  "1": ["failed", "a check or run failed", "read the failures and fix them"],
+  "2": ["refused", "refused by a rule", "read the reason before trying again"],
+  "64": ["usage", "wrong command syntax", "see backup --help"],
+  "69": ["unreachable", "no answer from the target", "check network and address"],
+  "70": ["crashed", "unexpected internal error", "read the log and fix the program"],
+  "75": ["busy", "locked or not ready", "try again later"],
+  "77": ["unsafe", "unsafe operation", "fix the named protection"],
+  "78": ["settings", "missing or invalid setting", "correct the named setting"],
+  "124": ["timeout", "time limit passed", "read the log before trying again"],
+  "130": ["interrupted", "interrupted by user", "check status"],
+  "143": ["stopped", "termination requested", "check status"]
+}

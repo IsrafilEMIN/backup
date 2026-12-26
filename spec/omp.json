@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "did_not_answer": "backup status did not answer",
+  "cases": [
+    {
+      "name": "ok is silent",
+      "exit": 0,
+      "stdout": {"format": 1, "program": "backup", "state": "ok", "facts": [], "messages": []},
+      "expected": []
+    },
+    {
+      "name": "malformed success warns",
+      "exit": 0,
+      "stdout_raw": "not json",
+      "expected": ["backup status did not answer"]
+    },
+    {
+      "name": "attention shows each message",
+      "exit": 1,
+      "stdout": {
+        "format": 1,
+        "program": "backup",
+        "state": "attention",
+        "facts": [],
+        "messages": [
+          {
+            "id": "late:home",
+            "text": "the last good copy of home is 3 days old",
+            "do": "run: backup run",
+            "since": "2027-01-03T20:00:00Z"
+          }
+        ]
+      },
+      "expected": ["the last good copy of home is 3 days old (run: backup run)"]
+    },
+    {
+      "name": "two messages stay two lines",
+      "exit": 1,
+      "stdout": {
+        "format": 1,
+        "program": "backup",
+        "state": "attention",
+        "facts": [],
+        "messages": [
+          {
+            "id": "wake",
+            "text": "the server did not wake",
+            "do": "run: backup run",
+            "since": "2027-01-04T19:00:00Z"
+          },
+          {
+            "id": "restore:home",
+            "text": "the last restore test failed",
+            "do": "run: backup restore home latest /tmp /tmp/out",
+            "since": "2027-01-04T18:00:00Z"
+          }
+        ]
+      },
+      "expected": [
+        "the server did not wake (run: backup run)",
+        "the last restore test failed (run: backup restore home latest /tmp /tmp/out)"
+      ]
+    },
+    {
+      "name": "crash shows one line",
+      "exit": 70,
+      "stdout": "",
+      "expected": ["backup status did not answer"]
+    },
+    {
+      "name": "bad json shows one line",
+      "exit": 1,
+      "stdout_raw": "not json",
+      "expected": ["backup status did not answer"]
+    },
+    {
+      "name": "wrong program shows one line",
+      "exit": 1,
+      "stdout": {
+        "format": 1,
+        "program": "other",
+        "state": "attention",
+        "facts": [],
+        "messages": [{"id": "x", "text": "x", "do": "y", "since": "2027-01-04T19:00:00Z"}]
+      },
+      "expected": ["backup status did not answer"]
+    },
+    {
+      "name": "timeout shows one line",
+      "exit": null,
+      "sleep_seconds": 5,
+      "stdout": "",
+      "expected": ["backup status did not answer"]
+    }
+  ]
+}

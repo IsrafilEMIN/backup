@@ -1,0 +1,19 @@
+{
+  "repo": "repository",
+  "password_file": "private/password",
+  "sources": [
+    {
+      "name": "notes",
+      "path": "input"
+    }
+  ],
+  "retention": {
+    "daily": 14,
+    "weekly": 8,
+    "monthly": 12
+  },
+  "late_after": "48h",
+  "status_file": "published/backup.json",
+  "data_dir": "state",
+  "log_days": 30
+}
