@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+/input/
+/private/
+/repository/
+/published/
+/state/
+/recovered/
+/dist/
